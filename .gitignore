@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+
+# Environment variables
+.env
+backend/.env
+
+# Persisted vector store & local uploads/data
+backend/storage/*.json
+!backend/storage/.gitkeep
+
+# Node / Frontend (for later)
+node_modules/
+dist/
+build/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
