@@ -40,6 +40,6 @@ Open **http://127.0.0.1:5173** in your browser.
 
 1. Push this repository to GitHub (make sure `backend/.env` is not committed — it is in `.gitignore`).
 2. In Render, click **New +** → **Blueprint** (or **Web Service**), connect your GitHub repo, and Render will detect `render.yaml` and `Dockerfile`.
-3. When prompted for `OPENAI_API_KEY`, paste a fresh OpenAI key.
+3. When prompted for `GEMINI_API_KEY`, paste a fresh Google AI Studio / Gemini API key.
 4. *(Recommended for public URLs)* In Render's **Environment** tab, set `APP_ACCESS_KEY` to a secret passcode so only people with the passcode can upload files or query the bot.
 5. Click **Apply** / **Create Web Service** and open your `https://<service>.onrender.com` URL.
