@@ -266,3 +266,22 @@ def test_serve_frontend_spa_fallback(tmp_path: Path) -> None:
 
     api_404 = client.get("/api/does-not-exist")
     assert api_404.status_code == 404
+
+
+def test_chat_returns_strict_missing_info_when_no_chunks_meet_threshold(tmp_path: Path) -> None:
+    settings = replace(_make_settings(tmp_path), min_similarity_score=1.01)
+    app = create_app(settings=settings, llm_client=FakeLLMClient(settings))
+    client = TestClient(app)
+
+    upload_resp = client.post(
+        "/api/documents/upload",
+        files=[("files", ("notes.txt", b"FastAPI powers the backend API.", "text/plain"))],
+    )
+    assert upload_resp.status_code == 200
+
+    chat_resp = client.post("/api/chat", json={"query": "Unrelated question"})
+    assert chat_resp.status_code == 200
+    body = chat_resp.json()
+    assert body["answer"] == "I cannot find that information in the provided PDF or TXT documents."
+    assert body["citations"] == []
+    assert body["retrieved_chunks"] == 0

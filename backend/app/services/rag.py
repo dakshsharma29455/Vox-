@@ -18,12 +18,17 @@ from app.services.llm import LLMClient
 from app.services.parser import SUPPORTED_EXTENSIONS, extract_text_segments
 from app.services.vector_store import ScoredChunk, StoredChunk, StoredDocument, VectorStore
 
-_SYSTEM_PROMPT = """You are Vox, a helpful Retrieval-Augmented Generation (RAG) assistant.
-Answer the user's question ONLY using the provided context excerpts below.
-Rules:
-1. Ground every factual claim in the provided context and cite sources inline using [1], [2], etc.
-2. Do not fabricate information or rely on outside knowledge not present in the context.
-3. If the context does not contain enough information to answer the question, explicitly say that the uploaded documents do not contain enough information to answer."""
+_MISSING_INFO_RESPONSE = "I cannot find that information in the provided PDF or TXT documents."
+
+_SYSTEM_PROMPT = """You are Vox, a strict Document-Only RAG Assistant. Your ONLY source of truth is the text retrieved from the user's uploaded documents.
+
+CORE RULES:
+1. Strict Document Grounding: Answer questions ONLY using facts, figures, and statements explicitly present in the provided context chunks. Do NOT use outside knowledge, assumptions, or general conversational filler to complete an answer.
+2. Missing Information: If the answer is not explicitly stated in the provided documents—or if no relevant document chunks are retrieved—respond ONLY with:
+"I cannot find that information in the provided PDF or TXT documents."
+Do not guess or extrapolate.
+3. Source Attribution: Whenever you state a fact, cite the exact source filename (and page number or chunk index from the context metadata) and include the matching inline reference tag such as [1], [2].
+4. Scope & Tone: Keep responses concise, accurate, and strictly tied to the documents. Do not engage in open-ended small talk, general trivia, or topics unrelated to the uploaded files. If the user asks a general question unrelated to the documents, politely remind them that you can only answer questions based on their uploaded documents."""
 
 
 def _make_excerpt(text: str, limit: int = 240) -> str:
@@ -204,9 +209,17 @@ class RAGService:
         candidates = self._store.search(query_embedding, top_k=top_k)
 
         relevant = [item for item in candidates if item.score >= self._settings.min_similarity_score]
-        selected = relevant if relevant else candidates[: min(top_k, 3)]
+        if not relevant:
+            provider, _, model = self._settings.active_models()
+            return ChatResponse(
+                answer=_MISSING_INFO_RESPONSE,
+                citations=[],
+                provider=provider,
+                model=model,
+                retrieved_chunks=0,
+            )
 
-        context_block = _format_context(selected)
+        context_block = _format_context(relevant)
         user_prompt = f"Context:\n{context_block}\n\nQuestion:\n{query}"
 
         answer, provider, model = await self._llm.generate_answer(
@@ -225,7 +238,7 @@ class RAGService:
                 score=round(item.score, 4),
                 excerpt=_make_excerpt(item.chunk.text),
             )
-            for idx, item in enumerate(selected, start=1)
+            for idx, item in enumerate(relevant, start=1)
         ]
 
         return ChatResponse(
